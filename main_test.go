@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -50,5 +51,68 @@ func TestRunUnknownCommand(t *testing.T) {
 	}
 	if stderr != usage {
 		t.Errorf("stderr = %q, want %q", stderr, usage)
+	}
+}
+
+func TestRunUpperArgs(t *testing.T) {
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"upper", "héllo"}, "HÉLLO\n"},
+		{[]string{"upper", "hello", "wörld"}, "HELLO WÖRLD\n"},
+	}
+	for _, tt := range tests {
+		code, stdout, stderr := runArgs(tt.args...)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.args, code)
+		}
+		if stdout != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.args, stdout, tt.want)
+		}
+		if stderr != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.args, stderr)
+		}
+	}
+}
+
+func TestRunUpperStdin(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"héllo\nworld\n", "HÉLLO\nWORLD\n"},
+		{"a\nb", "A\nB"},
+	}
+	for _, tt := range tests {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"upper"}, strings.NewReader(tt.in), &stdout, &stderr)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.in, code)
+		}
+		if stdout.String() != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.in, stdout.String(), tt.want)
+		}
+		if stderr.String() != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.in, stderr.String())
+		}
+	}
+}
+
+type errReader struct{}
+
+func (errReader) Read([]byte) (int, error) { return 0, errors.New("boom") }
+
+func TestRunUpperStdinError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"upper"}, errReader{}, &stdout, &stderr)
+	if code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	if stdout.String() != "" {
+		t.Errorf("stdout = %q, want empty", stdout.String())
+	}
+	if stderr.String() == "" {
+		t.Error("stderr is empty, want an error line")
 	}
 }
