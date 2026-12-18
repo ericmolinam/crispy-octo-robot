@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 const usage = "usage: crispy <command>\n"
@@ -93,65 +94,83 @@ func TestRunUnknownCommand(t *testing.T) {
 	}
 }
 
-func TestRunUpperArgs(t *testing.T) {
+func TestRunCount(t *testing.T) {
 	tests := []struct {
-		args []string
+		text string
 		want string
 	}{
-		{[]string{"upper", "héllo"}, "HÉLLO\n"},
-		{[]string{"upper", "hello", "wörld"}, "HELLO WÖRLD\n"},
+		{"", "words 0  lines 0  chars 0\n"},
+		{"hello world", "words 2  lines 1  chars 11\n"},
+		{"a\nb\n", "words 2  lines 2  chars 4\n"},
+		{"a\nb", "words 2  lines 2  chars 3\n"},
+		{"\n", "words 0  lines 1  chars 1\n"},
+		{"  \t ", "words 0  lines 1  chars 4\n"},
+		{"  a \t b\n\nc  ", "words 3  lines 3  chars 12\n"},
+		{"日本語 テキスト", "words 2  lines 1  chars 8\n"},
+		{"héllo wörld\n", "words 2  lines 1  chars 12\n"},
 	}
 	for _, tt := range tests {
-		code, stdout, stderr := runArgs(tt.args...)
+		code, stdout, stderr := runArgs("count", tt.text)
 		if code != 0 {
-			t.Errorf("%q: exit code = %d, want 0", tt.args, code)
+			t.Errorf("count %q: exit code = %d, want 0", tt.text, code)
 		}
 		if stdout != tt.want {
-			t.Errorf("%q: stdout = %q, want %q", tt.args, stdout, tt.want)
+			t.Errorf("count %q: stdout = %q, want %q", tt.text, stdout, tt.want)
 		}
 		if stderr != "" {
-			t.Errorf("%q: stderr = %q, want empty", tt.args, stderr)
+			t.Errorf("count %q: stderr = %q, want empty", tt.text, stderr)
 		}
 	}
 }
 
-func TestRunUpperStdin(t *testing.T) {
-	tests := []struct {
-		in   string
-		want string
-	}{
-		{"héllo\nworld\n", "HÉLLO\nWORLD\n"},
-		{"a\nb", "A\nB"},
-	}
-	for _, tt := range tests {
-		var stdout, stderr bytes.Buffer
-		code := run([]string{"upper"}, strings.NewReader(tt.in), &stdout, &stderr)
-		if code != 0 {
-			t.Errorf("%q: exit code = %d, want 0", tt.in, code)
-		}
-		if stdout.String() != tt.want {
-			t.Errorf("%q: stdout = %q, want %q", tt.in, stdout.String(), tt.want)
-		}
-		if stderr.String() != "" {
-			t.Errorf("%q: stderr = %q, want empty", tt.in, stderr.String())
-		}
-	}
-}
-
-type errReader struct{}
-
-func (errReader) Read([]byte) (int, error) { return 0, errors.New("boom") }
-
-func TestRunUpperStdinError(t *testing.T) {
+func TestRunCountStdin(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"upper"}, errReader{}, &stdout, &stderr)
+	code := run([]string{"count"}, strings.NewReader("one two\nthree\n"), &stdout, &stderr)
+	if code != 0 {
+		t.Errorf("exit code = %d, want 0", code)
+	}
+	if want := "words 3  lines 2  chars 14\n"; stdout.String() != want {
+		t.Errorf("stdout = %q, want %q", stdout.String(), want)
+	}
+	if stderr.String() != "" {
+		t.Errorf("stderr = %q, want empty", stderr.String())
+	}
+
+	code, out, errOut := runArgs("count")
+	if code != 0 {
+		t.Errorf("empty stdin: exit code = %d, want 0", code)
+	}
+	if want := "words 0  lines 0  chars 0\n"; out != want {
+		t.Errorf("empty stdin: stdout = %q, want %q", out, want)
+	}
+	if errOut != "" {
+		t.Errorf("empty stdin: stderr = %q, want empty", errOut)
+	}
+}
+
+func TestRunCountStdinError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"count"}, iotest.ErrReader(errors.New("boom")), &stdout, &stderr)
 	if code != 1 {
 		t.Errorf("exit code = %d, want 1", code)
 	}
 	if stdout.String() != "" {
 		t.Errorf("stdout = %q, want empty", stdout.String())
 	}
-	if stderr.String() == "" {
-		t.Error("stderr is empty, want an error line")
+	if want := "crispy count: boom\n"; stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
+func TestRunCountTooManyArgs(t *testing.T) {
+	code, stdout, stderr := runArgs("count", "a", "b")
+	if code != 2 {
+		t.Errorf("exit code = %d, want 2", code)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want empty", stdout)
+	}
+	if stderr != usage {
+		t.Errorf("stderr = %q, want %q", stderr, usage)
 	}
 }

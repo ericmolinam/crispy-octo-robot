@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"unicode/utf8"
 )
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -12,17 +13,23 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "crispy 0.1.0")
 		return 0
 	}
-	if len(args) > 0 && args[0] == "upper" {
-		if len(args) > 1 {
-			fmt.Fprintln(stdout, strings.ToUpper(strings.Join(args[1:], " ")))
-			return 0
+	if len(args) > 0 && len(args) <= 2 && args[0] == "count" {
+		var text string
+		if len(args) == 2 {
+			text = args[1]
+		} else {
+			b, err := io.ReadAll(stdin)
+			if err != nil {
+				fmt.Fprintf(stderr, "crispy count: %v\n", err)
+				return 1
+			}
+			text = string(b)
 		}
-		data, err := io.ReadAll(stdin)
-		if err != nil {
-			fmt.Fprintln(stderr, "crispy upper:", err)
-			return 1
+		lines := strings.Count(text, "\n")
+		if text != "" && !strings.HasSuffix(text, "\n") {
+			lines++
 		}
-		fmt.Fprint(stdout, strings.ToUpper(string(data)))
+		fmt.Fprintf(stdout, "words %d  lines %d  chars %d\n", len(strings.Fields(text)), lines, utf8.RuneCountInString(text))
 		return 0
 	}
 	fmt.Fprintln(stderr, "usage: crispy <command>")
