@@ -266,40 +266,29 @@ func TestRunCountTopBadN(t *testing.T) {
 
 func TestRunCountTop(t *testing.T) {
 	tests := []struct {
-		args []string
-		want string
+		args  []string
+		stdin string
+		want  string
 	}{
-		{[]string{"--top", "1", "The the THE"}, "words 3  lines 1  chars 11\nthe 3\n"},
-		{[]string{"--top", "2", "b a c b a"}, "words 5  lines 1  chars 9\na 2\nb 2\n"},
-		{[]string{"--top", "3", "the cat The dog the Cat"}, "words 6  lines 1  chars 23\nthe 3\ncat 2\ndog 1\n"},
-		{[]string{"--top", "5", "x y"}, "words 2  lines 1  chars 3\nx 1\ny 1\n"},
-		{[]string{"--top", "1", ""}, "words 0  lines 0  chars 0\n"},
+		{[]string{"--top", "1", "The the THE"}, "", "words 3  lines 1  chars 11\nthe 3\n"},
+		{[]string{"--top", "2", "b a c b a"}, "", "words 5  lines 1  chars 9\na 2\nb 2\n"},
+		{[]string{"--top", "3", "the cat The dog the Cat"}, "", "words 6  lines 1  chars 23\nthe 3\ncat 2\ndog 1\n"},
+		{[]string{"--top", "5", "x y"}, "", "words 2  lines 1  chars 3\nx 1\ny 1\n"},
+		{[]string{"--top", "1", ""}, "", "words 0  lines 0  chars 0\n"},
+		{[]string{"--top", "1"}, "one two\none\n", "words 3  lines 2  chars 12\none 2\n"},
 	}
 	for _, tt := range tests {
-		code, stdout, stderr := runArgs(append([]string{"count"}, tt.args...)...)
+		var stdout, stderr bytes.Buffer
+		code := run(append([]string{"count"}, tt.args...), strings.NewReader(tt.stdin), &stdout, &stderr)
 		if code != 0 {
 			t.Errorf("%q: exit code = %d, want 0", tt.args, code)
 		}
-		if stdout != tt.want {
-			t.Errorf("%q: stdout = %q, want %q", tt.args, stdout, tt.want)
+		if stdout.String() != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.args, stdout.String(), tt.want)
 		}
-		if stderr != "" {
-			t.Errorf("%q: stderr = %q, want empty", tt.args, stderr)
+		if stderr.String() != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.args, stderr.String())
 		}
-	}
-}
-
-func TestRunCountTopStdin(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	code := run([]string{"count", "--top", "1"}, strings.NewReader("one two\none\n"), &stdout, &stderr)
-	if code != 0 {
-		t.Errorf("exit code = %d, want 0", code)
-	}
-	if want := "words 3  lines 2  chars 12\none 2\n"; stdout.String() != want {
-		t.Errorf("stdout = %q, want %q", stdout.String(), want)
-	}
-	if stderr.String() != "" {
-		t.Errorf("stderr = %q, want empty", stderr.String())
 	}
 }
 
