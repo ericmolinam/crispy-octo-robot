@@ -11,6 +11,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "crispy 0.1.0")
 		return 0
 	}
+	if len(args) > 0 && args[0] == "legacy" {
+		return runLegacy(stdout)
+	}
 	fmt.Fprintln(stderr, "usage: crispy <command>")
 	return 2
 }
