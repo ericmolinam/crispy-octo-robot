@@ -135,3 +135,70 @@ func TestRunCountTooManyArgs(t *testing.T) {
 		t.Errorf("stderr = %q, want %q", stderr, usage)
 	}
 }
+
+func TestRunCountJSON(t *testing.T) {
+	tests := []struct {
+		text string
+		want string
+	}{
+		{"", `{"words":0,"lines":0,"chars":0}` + "\n"},
+		{"hello world", `{"words":2,"lines":1,"chars":11}` + "\n"},
+		{"a\nb\n", `{"words":2,"lines":2,"chars":4}` + "\n"},
+		{"a\nb", `{"words":2,"lines":2,"chars":3}` + "\n"},
+		{"\n", `{"words":0,"lines":1,"chars":1}` + "\n"},
+		{"  \t ", `{"words":0,"lines":1,"chars":4}` + "\n"},
+		{"  a \t b\n\nc  ", `{"words":3,"lines":3,"chars":12}` + "\n"},
+		{"日本語 テキスト", `{"words":2,"lines":1,"chars":8}` + "\n"},
+		{"héllo wörld\n", `{"words":2,"lines":1,"chars":12}` + "\n"},
+	}
+	for _, tt := range tests {
+		code, stdout, stderr := runArgs("count", "--json", tt.text)
+		if code != 0 {
+			t.Errorf("count --json %q: exit code = %d, want 0", tt.text, code)
+		}
+		if stdout != tt.want {
+			t.Errorf("count --json %q: stdout = %q, want %q", tt.text, stdout, tt.want)
+		}
+		if stderr != "" {
+			t.Errorf("count --json %q: stderr = %q, want empty", tt.text, stderr)
+		}
+	}
+}
+
+func TestRunCountJSONStdin(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"count", "--json"}, strings.NewReader("one two\nthree\n"), &stdout, &stderr)
+	if code != 0 {
+		t.Errorf("exit code = %d, want 0", code)
+	}
+	if want := `{"words":3,"lines":2,"chars":14}` + "\n"; stdout.String() != want {
+		t.Errorf("stdout = %q, want %q", stdout.String(), want)
+	}
+	if stderr.String() != "" {
+		t.Errorf("stderr = %q, want empty", stderr.String())
+	}
+
+	code, out, errOut := runArgs("count", "--json")
+	if code != 0 {
+		t.Errorf("empty stdin: exit code = %d, want 0", code)
+	}
+	if want := `{"words":0,"lines":0,"chars":0}` + "\n"; out != want {
+		t.Errorf("empty stdin: stdout = %q, want %q", out, want)
+	}
+	if errOut != "" {
+		t.Errorf("empty stdin: stderr = %q, want empty", errOut)
+	}
+}
+
+func TestRunCountJSONTooManyArgs(t *testing.T) {
+	code, stdout, stderr := runArgs("count", "--json", "a", "b")
+	if code != 2 {
+		t.Errorf("exit code = %d, want 2", code)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want empty", stdout)
+	}
+	if stderr != usage {
+		t.Errorf("stderr = %q, want %q", stderr, usage)
+	}
+}
