@@ -13,11 +13,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "crispy 0.1.0")
 		return 0
 	}
-	if len(args) > 0 && args[0] == "count" {
-		if len(args) > 2 {
-			fmt.Fprintln(stderr, "usage: crispy <command>")
-			return 2
-		}
+	if len(args) > 0 && len(args) <= 2 && args[0] == "count" {
 		var text string
 		if len(args) == 2 {
 			text = args[1]
