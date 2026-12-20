@@ -155,3 +155,52 @@ func TestRunUpperStdinError(t *testing.T) {
 		t.Error("stderr is empty, want an error line")
 	}
 }
+
+func TestRunRepeat(t *testing.T) {
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"repeat", "1", "hi"}, "hi\n"},
+		{[]string{"repeat", "3", "hi"}, "hi\nhi\nhi\n"},
+		{[]string{"repeat", "2", "a", "b"}, "a b\na b\n"},
+		{[]string{"repeat", "100", "hi"}, strings.Repeat("hi\n", 100)},
+	}
+	for _, tt := range tests {
+		code, stdout, stderr := runArgs(tt.args...)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.args, code)
+		}
+		if stdout != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.args, stdout, tt.want)
+		}
+		if stderr != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.args, stderr)
+		}
+	}
+}
+
+func TestRunRepeatUsage(t *testing.T) {
+	tests := [][]string{
+		{"repeat"},
+		{"repeat", "3"},
+		{"repeat", "0", "hi"},
+		{"repeat", "-1", "hi"},
+		{"repeat", "101", "hi"},
+		{"repeat", "abc", "hi"},
+		{"repeat", "1.5", "hi"},
+		{"repeat", "", "hi"},
+	}
+	for _, args := range tests {
+		code, stdout, stderr := runArgs(args...)
+		if code != 2 {
+			t.Errorf("%q: exit code = %d, want 2", args, code)
+		}
+		if stdout != "" {
+			t.Errorf("%q: stdout = %q, want empty", args, stdout)
+		}
+		if stderr != "usage: crispy repeat N <text>\n" {
+			t.Errorf("%q: stderr = %q, want %q", args, stderr, "usage: crispy repeat N <text>\n")
+		}
+	}
+}
