@@ -6,7 +6,33 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
+
+func lower(s string) string {
+	return strings.ToLower(s)
+}
+
+func title(s string) string {
+	var b strings.Builder
+	for len(s) > 0 {
+		r, size := utf8.DecodeRuneInString(s)
+		if unicode.IsSpace(r) {
+			b.WriteString(s[:size])
+			s = s[size:]
+			continue
+		}
+		end := strings.IndexFunc(s, unicode.IsSpace)
+		if end < 0 {
+			end = len(s)
+		}
+		b.WriteRune(unicode.ToUpper(r))
+		b.WriteString(lower(s[size:end]))
+		s = s[end:]
+	}
+	return b.String()
+}
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "version" {
@@ -28,7 +54,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if len(args) > 0 && args[0] == "lower" {
 		if len(args) > 1 {
-			fmt.Fprintln(stdout, strings.ToLower(strings.Join(args[1:], " ")))
+			fmt.Fprintln(stdout, lower(strings.Join(args[1:], " ")))
 			return 0
 		}
 		data, err := io.ReadAll(stdin)
@@ -36,7 +62,20 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "crispy lower:", err)
 			return 1
 		}
-		fmt.Fprint(stdout, strings.ToLower(string(data)))
+		fmt.Fprint(stdout, lower(string(data)))
+		return 0
+	}
+	if len(args) > 0 && args[0] == "title" {
+		if len(args) > 1 {
+			fmt.Fprintln(stdout, title(strings.Join(args[1:], " ")))
+			return 0
+		}
+		data, err := io.ReadAll(stdin)
+		if err != nil {
+			fmt.Fprintln(stderr, "crispy title:", err)
+			return 1
+		}
+		fmt.Fprint(stdout, title(string(data)))
 		return 0
 	}
 	if len(args) > 0 && args[0] == "reverse" {
