@@ -14,24 +14,44 @@ func lower(s string) string {
 	return strings.ToLower(s)
 }
 
+func splitWord(s string) (space, word, rest string) {
+	i := strings.IndexFunc(s, func(r rune) bool { return !unicode.IsSpace(r) })
+	if i < 0 {
+		return s, "", ""
+	}
+	space, s = s[:i], s[i:]
+	end := strings.IndexFunc(s, unicode.IsSpace)
+	if end < 0 {
+		end = len(s)
+	}
+	return space, s[:end], s[end:]
+}
+
 func title(s string) string {
 	var b strings.Builder
 	for len(s) > 0 {
-		r, size := utf8.DecodeRuneInString(s)
-		if unicode.IsSpace(r) {
-			b.WriteString(s[:size])
-			s = s[size:]
-			continue
+		var space, word string
+		space, word, s = splitWord(s)
+		b.WriteString(space)
+		if word != "" {
+			r, size := utf8.DecodeRuneInString(word)
+			b.WriteRune(unicode.ToUpper(r))
+			b.WriteString(lower(word[size:]))
 		}
-		end := strings.IndexFunc(s, unicode.IsSpace)
-		if end < 0 {
-			end = len(s)
-		}
-		b.WriteRune(unicode.ToUpper(r))
-		b.WriteString(lower(s[size:end]))
-		s = s[end:]
 	}
 	return b.String()
+}
+
+func snake(s string) string {
+	var words []string
+	for len(s) > 0 {
+		var word string
+		_, word, s = splitWord(s)
+		if word != "" {
+			words = append(words, lower(word))
+		}
+	}
+	return strings.Join(words, "_")
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -76,6 +96,19 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return 1
 		}
 		fmt.Fprint(stdout, title(string(data)))
+		return 0
+	}
+	if len(args) > 0 && args[0] == "snake" {
+		if len(args) > 1 {
+			fmt.Fprintln(stdout, snake(strings.Join(args[1:], " ")))
+			return 0
+		}
+		data, err := io.ReadAll(stdin)
+		if err != nil {
+			fmt.Fprintln(stderr, "crispy snake:", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, snake(string(data)))
 		return 0
 	}
 	if len(args) > 0 && args[0] == "reverse" {
