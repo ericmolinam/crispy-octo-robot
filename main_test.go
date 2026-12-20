@@ -271,7 +271,7 @@ func TestRunTitleStdinError(t *testing.T) {
 	if stdout.String() != "" {
 		t.Errorf("stdout = %q, want empty", stdout.String())
 	}
-	if stderr.String() == "" {
-		t.Error("stderr is empty, want an error line")
+	if want := "crispy title: boom\n"; stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", stderr.String(), want)
 	}
 }
