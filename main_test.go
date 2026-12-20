@@ -155,3 +155,64 @@ func TestRunUpperStdinError(t *testing.T) {
 		t.Error("stderr is empty, want an error line")
 	}
 }
+
+func TestRunTrimArgs(t *testing.T) {
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"trim", "  a  b  "}, "a  b\n"},
+		{[]string{"trim", "\t a \t"}, "a\n"},
+		{[]string{"trim", "  a", "b  "}, "a b\n"},
+		{[]string{"trim", "  a  \n\tb\t"}, "a\nb\n"},
+	}
+	for _, tt := range tests {
+		code, stdout, stderr := runArgs(tt.args...)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.args, code)
+		}
+		if stdout != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.args, stdout, tt.want)
+		}
+		if stderr != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.args, stderr)
+		}
+	}
+}
+
+func TestRunTrimStdin(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"  a  \n\n\tb\t\n", "a\n\nb\n"},
+		{" a \n b ", "a\nb"},
+	}
+	for _, tt := range tests {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"trim"}, strings.NewReader(tt.in), &stdout, &stderr)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.in, code)
+		}
+		if stdout.String() != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.in, stdout.String(), tt.want)
+		}
+		if stderr.String() != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.in, stderr.String())
+		}
+	}
+}
+
+func TestRunTrimStdinError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"trim"}, errReader{}, &stdout, &stderr)
+	if code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	if stdout.String() != "" {
+		t.Errorf("stdout = %q, want empty", stdout.String())
+	}
+	if stderr.String() == "" {
+		t.Error("stderr is empty, want an error line")
+	}
+}
