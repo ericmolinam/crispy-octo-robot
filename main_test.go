@@ -155,3 +155,97 @@ func TestRunUpperStdinError(t *testing.T) {
 		t.Error("stderr is empty, want an error line")
 	}
 }
+
+func TestRot13(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"Hello", "Uryyb"},
+		{"abcmnzABCMNZ", "nopzamNOPZAM"},
+		{"a1 b2, c3!", "n1 o2, p3!"},
+		{"é ñ Ω", "é ñ Ω"},
+		{"a\xffb", "n\xffo"},
+		{"a\nb\n", "n\no\n"},
+	}
+	for _, tt := range tests {
+		if got := rot13(tt.in); got != tt.want {
+			t.Errorf("rot13(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestRot13RoundTrip(t *testing.T) {
+	inputs := []string{
+		"",
+		"Hello, World! 123",
+		"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+		"héllo é",
+		"line1\nline2\n",
+		"a\xffb",
+	}
+	for _, in := range inputs {
+		if got := rot13(rot13(in)); got != in {
+			t.Errorf("rot13(rot13(%q)) = %q, want the input", in, got)
+		}
+	}
+}
+
+func TestRunRot13Args(t *testing.T) {
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"rot13", "Hello"}, "Uryyb\n"},
+		{[]string{"rot13", "Hello", "World"}, "Uryyb Jbeyq\n"},
+	}
+	for _, tt := range tests {
+		code, stdout, stderr := runArgs(tt.args...)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.args, code)
+		}
+		if stdout != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.args, stdout, tt.want)
+		}
+		if stderr != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.args, stderr)
+		}
+	}
+}
+
+func TestRunRot13Stdin(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"Hello\nWorld\n", "Uryyb\nJbeyq\n"},
+		{"a\nb", "n\no"},
+	}
+	for _, tt := range tests {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"rot13"}, strings.NewReader(tt.in), &stdout, &stderr)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.in, code)
+		}
+		if stdout.String() != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.in, stdout.String(), tt.want)
+		}
+		if stderr.String() != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.in, stderr.String())
+		}
+	}
+}
+
+func TestRunRot13StdinError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"rot13"}, errReader{}, &stdout, &stderr)
+	if code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	if stdout.String() != "" {
+		t.Errorf("stdout = %q, want empty", stdout.String())
+	}
+	if stderr.String() == "" {
+		t.Error("stderr is empty, want an error line")
+	}
+}
