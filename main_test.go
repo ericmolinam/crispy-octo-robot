@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -285,6 +286,7 @@ func TestRunSnakeArgs(t *testing.T) {
 		{[]string{"snake", "Hello Big  World"}, "hello_big_world\n"},
 		{[]string{"snake", "a\tb"}, "a_b\n"},
 		{[]string{"snake", "ÉLAN Vital"}, "élan_vital\n"},
+		{[]string{"snake", "helloWorld"}, "hello_world\n"},
 	}
 	for _, tt := range tests {
 		code, stdout, stderr := runArgs(tt.args...)
@@ -334,5 +336,80 @@ func TestRunSnakeStdinError(t *testing.T) {
 	}
 	if want := "crispy snake: boom\n"; stderr.String() != want {
 		t.Errorf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
+func TestRunKebabArgs(t *testing.T) {
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"kebab", "Hello World"}, "hello-world\n"},
+		{[]string{"kebab", "helloWorld"}, "hello-world\n"},
+		{[]string{"kebab", "Hello", "Big", "", "World"}, "hello-big-world\n"},
+		{[]string{"kebab", "ÉLAN Vital"}, "élan-vital\n"},
+	}
+	for _, tt := range tests {
+		code, stdout, stderr := runArgs(tt.args...)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.args, code)
+		}
+		if stdout != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.args, stdout, tt.want)
+		}
+		if stderr != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.args, stderr)
+		}
+	}
+}
+
+func TestRunKebabStdin(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"Hello World\nfooBar\n", "hello-world\nfoo-bar\n"},
+		{"a\nb", "a\nb\n"},
+		{"  \n", "\n"},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"kebab"}, strings.NewReader(tt.in), &stdout, &stderr)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.in, code)
+		}
+		if stdout.String() != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.in, stdout.String(), tt.want)
+		}
+		if stderr.String() != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.in, stderr.String())
+		}
+	}
+}
+
+func TestRunKebabStdinError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"kebab"}, errReader{}, &stdout, &stderr)
+	if code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	if stdout.String() != "" {
+		t.Errorf("stdout = %q, want empty", stdout.String())
+	}
+	if want := "crispy kebab: boom\n"; stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
+func TestRunSnakeKebabSameWords(t *testing.T) {
+	for _, text := range []string{"Hello World", "helloWorld", "ÉLAN  vital", "a\tb"} {
+		_, snakeOut, _ := runArgs("snake", text)
+		_, kebabOut, _ := runArgs("kebab", text)
+		snakeWords := strings.Split(strings.TrimSuffix(snakeOut, "\n"), "_")
+		kebabWords := strings.Split(strings.TrimSuffix(kebabOut, "\n"), "-")
+		if !slices.Equal(snakeWords, kebabWords) {
+			t.Errorf("%q: snake words = %q, kebab words = %q", text, snakeWords, kebabWords)
+		}
 	}
 }
