@@ -26,6 +26,19 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, strings.ToUpper(string(data)))
 		return 0
 	}
+	if len(args) > 0 && args[0] == "lower" {
+		if len(args) > 1 {
+			fmt.Fprintln(stdout, strings.ToLower(strings.Join(args[1:], " ")))
+			return 0
+		}
+		data, err := io.ReadAll(stdin)
+		if err != nil {
+			fmt.Fprintln(stderr, "crispy lower:", err)
+			return 1
+		}
+		fmt.Fprint(stdout, strings.ToLower(string(data)))
+		return 0
+	}
 	if len(args) > 0 && args[0] == "reverse" {
 		if len(args) < 2 {
 			fmt.Fprintln(stderr, "usage: crispy reverse <text>")
