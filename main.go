@@ -36,6 +36,23 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, string(r))
 		return 0
 	}
+	if len(args) > 0 && args[0] == "trim" {
+		text := strings.Join(args[1:], " ") + "\n"
+		if len(args) == 1 {
+			data, err := io.ReadAll(stdin)
+			if err != nil {
+				fmt.Fprintln(stderr, "crispy trim:", err)
+				return 1
+			}
+			text = string(data)
+		}
+		lines := strings.Split(text, "\n")
+		for i, line := range lines {
+			lines[i] = strings.Trim(line, " \t")
+		}
+		fmt.Fprint(stdout, strings.Join(lines, "\n"))
+		return 0
+	}
 	fmt.Fprintln(stderr, "usage: crispy <command>")
 	return 2
 }
