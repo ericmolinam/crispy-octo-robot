@@ -42,16 +42,36 @@ func title(s string) string {
 	return b.String()
 }
 
-func snake(s string) string {
-	var words []string
+func words(s string) []string {
+	var out []string
 	for len(s) > 0 {
 		var word string
 		_, word, s = splitWord(s)
+		start := 0
+		var prev rune
+		for i, r := range word {
+			if i > 0 && unicode.IsLower(prev) && unicode.IsUpper(r) {
+				out = append(out, word[start:i])
+				start = i
+			}
+			prev = r
+		}
 		if word != "" {
-			words = append(words, lower(word))
+			out = append(out, word[start:])
 		}
 	}
-	return strings.Join(words, "_")
+	for i, w := range out {
+		out[i] = lower(w)
+	}
+	return out
+}
+
+func snake(s string) string {
+	return strings.Join(words(s), "_")
+}
+
+func kebab(s string) string {
+	return strings.Join(words(s), "-")
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -109,6 +129,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return 1
 		}
 		fmt.Fprintln(stdout, snake(string(data)))
+		return 0
+	}
+	if len(args) > 0 && args[0] == "kebab" {
+		if len(args) > 1 {
+			fmt.Fprintln(stdout, kebab(strings.Join(args[1:], " ")))
+			return 0
+		}
+		data, err := io.ReadAll(stdin)
+		if err != nil {
+			fmt.Fprintln(stderr, "crispy kebab:", err)
+			return 1
+		}
+		for line := range strings.Lines(string(data)) {
+			fmt.Fprintln(stdout, kebab(line))
+		}
 		return 0
 	}
 	if len(args) > 0 && args[0] == "reverse" {
