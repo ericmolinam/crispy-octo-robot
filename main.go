@@ -5,8 +5,18 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 )
+
+func trimLines(text string) []string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		lines[i] = strings.Trim(line, " \t")
+	}
+	return lines
+}
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "version" {
@@ -46,9 +56,41 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 			text = string(data)
 		}
-		lines := strings.Split(text, "\n")
+		fmt.Fprint(stdout, strings.Join(trimLines(text), "\n"))
+		return 0
+	}
+	if len(args) > 0 && args[0] == "pad" {
+		const padUsage = "usage: crispy pad <width> [text]"
+		if len(args) < 2 {
+			fmt.Fprintln(stderr, padUsage)
+			return 2
+		}
+		width, err := strconv.Atoi(args[1])
+		if err != nil || width < 0 {
+			fmt.Fprintln(stderr, padUsage)
+			return 2
+		}
+		text := strings.Join(args[2:], " ") + "\n"
+		if len(args) == 2 {
+			data, err := io.ReadAll(stdin)
+			if err != nil {
+				fmt.Fprintln(stderr, "crispy pad:", err)
+				return 1
+			}
+			text = string(data)
+		}
+		lines := trimLines(text)
+		endsLine := text == "" || strings.HasSuffix(text, "\n")
+		if endsLine {
+			lines = lines[:len(lines)-1]
+		}
 		for i, line := range lines {
-			lines[i] = strings.Trim(line, " \t")
+			if n := utf8.RuneCountInString(line); n < width {
+				lines[i] = line + strings.Repeat(" ", width-n)
+			}
+		}
+		if endsLine {
+			lines = append(lines, "")
 		}
 		fmt.Fprint(stdout, strings.Join(lines, "\n"))
 		return 0
