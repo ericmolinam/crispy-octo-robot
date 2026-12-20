@@ -36,8 +36,34 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, string(r))
 		return 0
 	}
+	if len(args) > 0 && args[0] == "rot13" {
+		if len(args) > 1 {
+			fmt.Fprintln(stdout, rot13(strings.Join(args[1:], " ")))
+			return 0
+		}
+		data, err := io.ReadAll(stdin)
+		if err != nil {
+			fmt.Fprintln(stderr, "crispy rot13:", err)
+			return 1
+		}
+		fmt.Fprint(stdout, rot13(string(data)))
+		return 0
+	}
 	fmt.Fprintln(stderr, "usage: crispy <command>")
 	return 2
+}
+
+func rot13(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		switch {
+		case c >= 'a' && c <= 'z':
+			b[i] = 'a' + (c-'a'+13)%26
+		case c >= 'A' && c <= 'Z':
+			b[i] = 'A' + (c-'A'+13)%26
+		}
+	}
+	return string(b)
 }
 
 func main() {
