@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -34,6 +35,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		r := []rune(strings.Join(args[1:], " "))
 		slices.Reverse(r)
 		fmt.Fprintln(stdout, string(r))
+		return 0
+	}
+	if len(args) > 0 && args[0] == "repeat" {
+		n := 0
+		if len(args) >= 3 {
+			n, _ = strconv.Atoi(args[1])
+		}
+		if n < 1 || n > 100 {
+			fmt.Fprintln(stderr, "usage: crispy repeat N <text>")
+			return 2
+		}
+		line := strings.Join(args[2:], " ")
+		for range n {
+			fmt.Fprintln(stdout, line)
+		}
 		return 0
 	}
 	fmt.Fprintln(stderr, "usage: crispy <command>")
