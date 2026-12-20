@@ -216,3 +216,90 @@ func TestRunTrimStdinError(t *testing.T) {
 		t.Error("stderr is empty, want an error line")
 	}
 }
+
+const padUsage = "usage: crispy pad <width> [text]\n"
+
+func TestRunPadArgs(t *testing.T) {
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"pad", "5", "\u00e9"}, "\u00e9    \n"},
+		{[]string{"pad", "3", "  ab  "}, "ab \n"},
+		{[]string{"pad", "4", "a", "b"}, "a b \n"},
+		{[]string{"pad", "2", "abcd"}, "abcd\n"},
+		{[]string{"pad", "0", "a"}, "a\n"},
+	}
+	for _, tt := range tests {
+		code, stdout, stderr := runArgs(tt.args...)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.args, code)
+		}
+		if stdout != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.args, stdout, tt.want)
+		}
+		if stderr != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.args, stderr)
+		}
+	}
+}
+
+func TestRunPadBadWidth(t *testing.T) {
+	tests := [][]string{
+		{"pad"},
+		{"pad", "-1"},
+		{"pad", "abc", "x"},
+		{"pad", "1.5", "x"},
+		{"pad", "", "x"},
+	}
+	for _, args := range tests {
+		code, stdout, stderr := runArgs(args...)
+		if code != 2 {
+			t.Errorf("%q: exit code = %d, want 2", args, code)
+		}
+		if stdout != "" {
+			t.Errorf("%q: stdout = %q, want empty", args, stdout)
+		}
+		if stderr != padUsage {
+			t.Errorf("%q: stderr = %q, want %q", args, stderr, padUsage)
+		}
+	}
+}
+
+func TestRunPadStdin(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"  a  \n\nb\u00e9\n", "a  \n   \nb\u00e9 \n"},
+		{"a\nb", "a  \nb  "},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"pad", "3"}, strings.NewReader(tt.in), &stdout, &stderr)
+		if code != 0 {
+			t.Errorf("%q: exit code = %d, want 0", tt.in, code)
+		}
+		if stdout.String() != tt.want {
+			t.Errorf("%q: stdout = %q, want %q", tt.in, stdout.String(), tt.want)
+		}
+		if stderr.String() != "" {
+			t.Errorf("%q: stderr = %q, want empty", tt.in, stderr.String())
+		}
+	}
+}
+
+func TestRunPadStdinError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"pad", "3"}, errReader{}, &stdout, &stderr)
+	if code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	if stdout.String() != "" {
+		t.Errorf("stdout = %q, want empty", stdout.String())
+	}
+	if !strings.HasPrefix(stderr.String(), "crispy pad: ") {
+		t.Errorf("stderr = %q, want prefix %q", stderr.String(), "crispy pad: ")
+	}
+}
